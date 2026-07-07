@@ -41,11 +41,14 @@ type SubmissionGradeCardProps = {
     ai_holistic_feedback: string | null;
     ai_weighted_total: number | null;
     ai_rubric_breakdown: RubricBreakdownItem[] | null;
+    ai_reasoning: string | null;
     final_score: number | null;
     final_feedback: string | null;
     is_overridden: boolean | null;
     override_note: string | null;
   } | null;
+  soalEsai: string | null;
+  contextGrounding: string | null;
 };
 
 const statusStyles: Record<string, string> = {
@@ -62,7 +65,12 @@ function truncateAnswer(answer: string | null, maxLength = 90) {
   return `${answer.slice(0, maxLength).trimEnd()}...`;
 }
 
-export function SubmissionGradeCard({ submission, grade }: SubmissionGradeCardProps) {
+export function SubmissionGradeCard({
+  submission,
+  grade,
+  soalEsai,
+  contextGrounding,
+}: SubmissionGradeCardProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isAnswerExpanded, setIsAnswerExpanded] = useState(false);
@@ -154,172 +162,239 @@ export function SubmissionGradeCard({ submission, grade }: SubmissionGradeCardPr
 
       <SheetContent
         side="right"
-        className="w-full overflow-hidden data-[side=right]:md:w-[52rem] data-[side=right]:lg:w-[56rem] data-[side=right]:md:max-w-none"
+        className="w-full flex flex-col h-full overflow-hidden data-[side=right]:md:w-[70rem] data-[side=right]:lg:w-[76rem] data-[side=right]:md:max-w-none p-0"
       >
-        <SheetHeader className="px-5 pb-3 pt-5 sm:px-8 sm:pt-7">
-          <SheetTitle>{submission.student_name}</SheetTitle>
-          <SheetDescription>
-            {submission.student_identifier} · {submission.status}
-          </SheetDescription>
-        </SheetHeader>
-
-        <div className="flex-1 overflow-y-auto px-5 pb-6 sm:px-8 sm:pb-8">
-          <div className="mx-auto max-w-3xl space-y-5">
-          <div className="rounded-xl border border-stone-200 bg-stone-50 px-5 py-5">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400">Student Answer</p>
-            <div className="relative mt-2">
-              <p
-                className={`whitespace-pre-wrap text-sm leading-relaxed text-stone-700 ${
-                  shouldAllowExpand && !isAnswerExpanded ? "max-h-[19rem] overflow-hidden" : ""
-                }`}
-              >
-                {fullAnswer}
-              </p>
-
-              {shouldAllowExpand ? (
-                <>
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-stone-50 via-stone-50/95 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-3 flex justify-center">
-                    <button
-                      type="button"
-                      onClick={() => setIsAnswerExpanded((current) => !current)}
-                      className="rounded-full border border-stone-200 bg-white/95 px-3 py-1 text-xs font-medium text-stone-700 shadow-sm transition-colors hover:bg-white hover:text-stone-950"
-                    >
-                      {isAnswerExpanded ? "Show less answer" : "Show more answer"}
-                    </button>
-                  </div>
-                </>
-              ) : null}
+        <SheetHeader className="px-6 py-4 border-b border-stone-200 shrink-0">
+          <div className="flex items-center justify-between">
+            <div>
+              <SheetTitle className="text-xl font-semibold text-stone-900">{submission.student_name}</SheetTitle>
+              <SheetDescription className="text-sm text-stone-500">
+                NIM: {submission.student_identifier} · Status:{" "}
+                <Badge
+                  variant="outline"
+                  className={`ml-1 text-[11px] ${
+                    statusStyles[submission.status] || statusStyles.pending
+                  }`}
+                >
+                  {submission.status}
+                </Badge>
+              </SheetDescription>
             </div>
           </div>
+        </SheetHeader>
 
-          {grade ? (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-stone-200 bg-white px-5 py-5">
-                <Tabs defaultValue="holistic" className="gap-4">
-                  <TabsList variant="line" className="w-full justify-start">
-                    <TabsTrigger value="holistic">Holistic</TabsTrigger>
-                    <TabsTrigger value="rubric">Rubric</TabsTrigger>
-                  </TabsList>
+        {/* 2-Column Split-Screen Grid */}
+        <div className="flex-1 overflow-hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-stone-200">
+          {/* LEFT COLUMN: Student Work & Context Reference */}
+          <div className="flex flex-col h-full overflow-y-auto p-6 space-y-4 bg-stone-50/30">
+            <Tabs defaultValue="answer" className="w-full">
+              <TabsList variant="line" className="w-full justify-start border-b border-stone-200 shrink-0">
+                <TabsTrigger value="answer" className="text-sm">
+                  Student Answer
+                </TabsTrigger>
+                <TabsTrigger value="reference" className="text-sm">
+                  Grounding Reference
+                </TabsTrigger>
+              </TabsList>
 
-                  <TabsContent value="holistic" className="space-y-3">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-3">
-                        <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400">AI Holistic</p>
-                        <p className="mt-1 text-lg font-semibold text-stone-950">{grade.ai_holistic_score ?? "-"}</p>
-                      </div>
-                      <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-3">
-                        <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400">Weighted</p>
-                        <p className="mt-1 text-lg font-semibold text-stone-950">{grade.ai_weighted_total ?? "-"}</p>
-                      </div>
-                      <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-3">
-                        <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400">Override</p>
-                        <p className="mt-1 text-sm font-medium text-stone-700">
-                          {grade.is_overridden ? "Lecturer adjusted" : "AI final"}
-                        </p>
-                      </div>
-                    </div>
+              <TabsContent value="answer" className="mt-4 focus-visible:outline-none">
+                <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm min-h-[300px]">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400 mb-2">
+                    Student Answer
+                  </p>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-800 font-mono bg-stone-50/40 p-3 rounded-lg border border-stone-100">
+                    {fullAnswer}
+                  </p>
+                </div>
+              </TabsContent>
 
-                    <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-4">
-                      <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400">Feedback</p>
-                      <p className="mt-2 text-sm leading-relaxed text-stone-700">
-                        {grade.ai_holistic_feedback || "No AI feedback."}
+              <TabsContent value="reference" className="mt-4 space-y-4 focus-visible:outline-none">
+                <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400 mb-2">Soal Esai</p>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700 bg-stone-50/40 p-3 rounded-lg border border-stone-100">
+                    {soalEsai || "No specific essay question provided."}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400 mb-2">
+                    Konteks Akademik (Context Grounding)
+                  </p>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700 bg-stone-50/40 p-3 rounded-lg border border-stone-100">
+                    {contextGrounding || "No context grounding provided."}
+                  </p>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          {/* RIGHT COLUMN: AI Grading, Rubric & Override Form */}
+          <div className="flex flex-col h-full overflow-y-auto p-6 space-y-5">
+            {grade ? (
+              <div className="space-y-5">
+                {/* Primary Info Header */}
+                <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 shadow-sm">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400 mb-2">
+                    Score Summary
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 text-center">
+                    <div className="rounded-lg bg-white border border-stone-200 p-2">
+                      <p className="text-[10px] uppercase tracking-wider text-stone-500">AI Holistic</p>
+                      <p className="text-xl font-bold text-stone-900 mt-0.5">
+                        {grade.ai_holistic_score ?? "-"}
                       </p>
                     </div>
-                  </TabsContent>
+                    <div className="rounded-lg bg-white border border-stone-200 p-2">
+                      <p className="text-[10px] uppercase tracking-wider text-stone-500">Weighted</p>
+                      <p className="text-xl font-bold text-stone-900 mt-0.5">
+                        {grade.ai_weighted_total ?? "-"}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2">
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-600 font-medium">
+                        Final Decision
+                      </p>
+                      <p className="text-xl font-bold text-emerald-800 mt-0.5">
+                        {grade.final_score ?? grade.ai_weighted_total ?? "-"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
 
-                  <TabsContent value="rubric" className="space-y-2">
-                    {rubricBreakdown.length === 0 ? (
-                      <div className="rounded-lg border border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-sm text-stone-500">
-                        No rubric breakdown returned yet.
-                      </div>
-                    ) : (
-                      rubricBreakdown.map((item) => (
-                        <div key={item.aspect} className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-4">
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="text-sm font-medium text-stone-950">{item.aspect}</p>
-                              <p className="mt-1 text-sm text-stone-600">{item.feedback}</p>
-                            </div>
+                {/* AI Feedback */}
+                <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400 mb-2">AI Feedback</p>
+                  <p className="text-sm leading-relaxed text-stone-700">
+                    {grade.ai_holistic_feedback || "No AI feedback."}
+                  </p>
+                </div>
+
+                {/* Rubric Tab/Accordion */}
+                <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm space-y-3">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400 mb-1">
+                    Rubric Evaluation Breakdown
+                  </p>
+                  {rubricBreakdown.length === 0 ? (
+                    <p className="text-sm text-stone-500 italic">No rubric breakdown available.</p>
+                  ) : (
+                    <div className="space-y-3 divide-y divide-stone-100">
+                      {rubricBreakdown.map((item, idx) => (
+                        <div key={item.aspect} className={`pt-3 ${idx === 0 ? "pt-0" : ""}`}>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-stone-900">{item.aspect}</span>
                             <div className="text-right">
-                              <p className="text-sm font-semibold text-stone-950">{item.score}</p>
-                              <p className="text-xs text-stone-400">{item.weight}% weight</p>
+                              <span className="text-sm font-bold text-stone-950">{item.score}</span>
+                              <span className="text-xs text-stone-400 ml-1">({item.weight}%)</span>
                             </div>
                           </div>
-                          <p className="mt-2 text-xs leading-relaxed text-stone-500">Reasoning: {item.reasoning}</p>
+                          <p className="text-sm text-stone-600 mt-1">{item.feedback}</p>
+                          <p className="text-xs text-stone-400 italic mt-1 bg-stone-50 p-2 rounded">
+                            CoT Reason: {item.reasoning}
+                          </p>
                         </div>
-                      ))
-                    )}
-                  </TabsContent>
-                </Tabs>
-              </div>
-
-              <div className="rounded-xl border border-stone-200 bg-stone-50 px-5 py-5">
-                <div className="mb-4">
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400">Lecturer Override</p>
-                  <p className="mt-1 text-sm text-stone-500">Adjust the published result if needed.</p>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                <div className="space-y-3">
-                  <div className="space-y-2">
-                    <Label htmlFor={`final-score-${submission.id}`}>Final Score</Label>
-                    <Input
-                      id={`final-score-${submission.id}`}
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={overrideScore}
-                      onChange={(event) => setOverrideScore(event.target.value)}
-                      className="h-10 rounded-lg border-stone-200 bg-white"
-                    />
+                {/* Lecturer Decision (Override) Card */}
+                <div className="rounded-xl border border-stone-200 bg-stone-50 p-5 shadow-sm space-y-3">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-stone-500 font-bold">
+                      Lecturer Override Decision
+                    </p>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Adjust the published score or add manual feedback.
+                    </p>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor={`override-note-${submission.id}`}>Note</Label>
-                    <Input
-                      id={`override-note-${submission.id}`}
-                      value={overrideNote}
-                      onChange={(event) => setOverrideNote(event.target.value)}
-                      placeholder="Reason for adjustment"
-                      className="h-10 rounded-lg border-stone-200 bg-white"
-                    />
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor={`final-score-${submission.id}`}
+                        className="text-xs font-semibold text-stone-700"
+                      >
+                        Final Score
+                      </Label>
+                      <Input
+                        id={`final-score-${submission.id}`}
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={overrideScore}
+                        onChange={(event) => setOverrideScore(event.target.value)}
+                        className="h-10 rounded-lg border-stone-200 bg-white"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor={`override-note-${submission.id}`}
+                        className="text-xs font-semibold text-stone-700"
+                      >
+                        Override Note
+                      </Label>
+                      <Input
+                        id={`override-note-${submission.id}`}
+                        value={overrideNote}
+                        onChange={(event) => setOverrideNote(event.target.value)}
+                        placeholder="e.g. Logic is correct but minor syntax error"
+                        className="h-10 rounded-lg border-stone-200 bg-white"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor={`final-feedback-${submission.id}`}
+                        className="text-xs font-semibold text-stone-700"
+                      >
+                        Feedback
+                      </Label>
+                      <Textarea
+                        id={`final-feedback-${submission.id}`}
+                        value={overrideFeedback}
+                        onChange={(event) => setOverrideFeedback(event.target.value)}
+                        placeholder="Provide explanation to the student..."
+                        className="min-h-20 rounded-lg border-stone-200 bg-white"
+                      />
+                    </div>
+
+                    {error ? <p className="text-xs text-rose-600 font-medium">{error}</p> : null}
+
+                    <Button
+                      onClick={saveOverride}
+                      disabled={isPending || !overrideScore}
+                      className="h-10 w-full rounded-lg bg-stone-900 text-white hover:bg-stone-800 transition-all font-medium text-sm mt-1"
+                    >
+                      {isPending ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Loader2 className="size-4 animate-spin" />
+                          Saving...
+                        </span>
+                      ) : (
+                        "Save Final Decision"
+                      )}
+                    </Button>
                   </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor={`final-feedback-${submission.id}`}>Feedback</Label>
-                    <Textarea
-                      id={`final-feedback-${submission.id}`}
-                      value={overrideFeedback}
-                      onChange={(event) => setOverrideFeedback(event.target.value)}
-                      placeholder="Optional final feedback"
-                      className="min-h-24 rounded-xl border-stone-200 bg-white"
-                    />
-                  </div>
-
-                  {error ? <p className="text-sm text-rose-600">{error}</p> : null}
-
-                  <Button
-                    onClick={saveOverride}
-                    disabled={isPending || !overrideScore}
-                    className="h-10 w-full rounded-lg bg-stone-950 text-white hover:bg-stone-800"
-                  >
-                    {isPending ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Loader2 className="size-4 animate-spin" />
-                        Saving...
-                      </span>
-                    ) : (
-                      "Save Decision"
-                    )}
-                  </Button>
                 </div>
+
+                {/* AI Reasoning (CoT) */}
+                {grade.ai_reasoning ? (
+                  <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400 mb-2">
+                      AI Global Reasoning (Chain-of-Thought)
+                    </p>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700 bg-stone-50 p-3 rounded-lg border border-stone-100 font-sans">
+                      {grade.ai_reasoning}
+                    </p>
+                  </div>
+                ) : null}
               </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-sm text-stone-500">
-              Grade is not available yet.
-            </div>
-          )}
+            ) : (
+              <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-sm text-stone-500">
+                Grade is not available yet.
+              </div>
+            )}
           </div>
         </div>
       </SheetContent>

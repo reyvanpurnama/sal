@@ -18,6 +18,8 @@ CREATE TABLE assignments (
     llm_provider TEXT NOT NULL DEFAULT 'groq',
     llm_model TEXT NOT NULL DEFAULT 'llama-3.3-70b-versatile',
     llm_model_locked_at TIMESTAMPTZ,
+    soal_esai TEXT,
+    context_grounding TEXT,
     created_at TIMESTAMPTZ DEFAULT now(),
     updated_at TIMESTAMPTZ DEFAULT now()
 );

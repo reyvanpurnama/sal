@@ -29,6 +29,7 @@ type GradeItem = {
   ai_holistic_feedback: string | null;
   ai_weighted_total: number | null;
   ai_rubric_breakdown: RubricBreakdownItem[] | null;
+  ai_reasoning: string | null;
   final_score: number | null;
   final_feedback: string | null;
   is_overridden: boolean | null;
@@ -38,9 +39,16 @@ type GradeItem = {
 type SubmissionReviewListProps = {
   submissions: SubmissionItem[];
   grades: GradeItem[];
+  soalEsai: string | null;
+  contextGrounding: string | null;
 };
 
-export function SubmissionReviewList({ submissions, grades }: SubmissionReviewListProps) {
+export function SubmissionReviewList({
+  submissions,
+  grades,
+  soalEsai,
+  contextGrounding,
+}: SubmissionReviewListProps) {
   const [query, setQuery] = useState("");
 
   const gradeBySubmission = useMemo(
@@ -100,6 +108,8 @@ export function SubmissionReviewList({ submissions, grades }: SubmissionReviewLi
                 key={submission.id}
                 submission={submission}
                 grade={grade || null}
+                soalEsai={soalEsai}
+                contextGrounding={contextGrounding}
               />
             );
           })}

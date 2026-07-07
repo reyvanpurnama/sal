@@ -27,6 +27,8 @@ type AssignmentRow = {
   description: string | null;
   llm_provider: string | null;
   llm_model: string | null;
+  soal_esai: string | null;
+  context_grounding: string | null;
 };
 
 type RubricRow = {
@@ -54,6 +56,22 @@ function nextRunAt(attempt: number): string {
   const date = new Date();
   date.setMinutes(date.getMinutes() + delayMinutes);
   return date.toISOString();
+}
+
+export function cleanText(text: string): string {
+  if (!text) return "";
+  
+  // 1. Remove non-printable or weird control characters (but keep standard whitespace/newlines/tabs)
+  let cleaned = text.replace(/[^\x20-\x7E\n\r\t\u00A0-\u00FF\u0100-\u017F\u0180-\u024F]/g, "");
+
+  // 2. Remove double/excessive spaces
+  cleaned = cleaned.replace(/[ \t]+/g, " ");
+
+  // 3. Remove excessive newlines (max 2 consecutive newlines to preserve paragraphs)
+  cleaned = cleaned.replace(/\r\n/g, "\n");
+  cleaned = cleaned.replace(/\n{3,}/g, "\n\n");
+
+  return cleaned.trim();
 }
 
 async function markJobAsFailed(
@@ -102,8 +120,9 @@ async function processSingleJob(job: GradingJobRow, workerId: string): Promise<v
     throw new Error(`Submission not found for job ${job.id}.`);
   }
 
-  if (!submission.answer_text?.trim()) {
-    throw new Error("Submission answer_text is empty. Text-only grading requires answer_text.");
+  const cleanedAnswer = cleanText(submission.answer_text || "");
+  if (!cleanedAnswer) {
+    throw new Error("Submission answer_text is empty after data cleansing.");
   }
 
   await supabase
@@ -113,7 +132,7 @@ async function processSingleJob(job: GradingJobRow, workerId: string): Promise<v
 
   const { data: assignment, error: assignmentError } = await supabase
     .from("assignments")
-    .select("id, title, description, llm_provider, llm_model")
+    .select("id, title, description, llm_provider, llm_model, soal_esai, context_grounding")
     .eq("id", submission.assignment_id)
     .single<AssignmentRow>();
 
@@ -145,7 +164,9 @@ async function processSingleJob(job: GradingJobRow, workerId: string): Promise<v
   const prompt = composeGradingPrompt({
     assignmentTitle: assignment.title,
     assignmentInstructions: assignment.description,
-    studentAnswer: submission.answer_text,
+    soalEsai: assignment.soal_esai,
+    contextGrounding: assignment.context_grounding,
+    studentAnswer: cleanedAnswer,
     rubrics: rubricDefinitions,
   });
 

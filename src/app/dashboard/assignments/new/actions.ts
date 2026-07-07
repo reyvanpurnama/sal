@@ -33,6 +33,8 @@ export async function createAssignmentAction(formData: FormData, rubricsData: Ru
   const description = formData.get("description") as string;
   const llmModelInput = formData.get("llmModel") as string;
   const llmProviderInput = formData.get("llmProvider") as string;
+  const soalEsai = formData.get("soalEsai") as string;
+  const contextGrounding = formData.get("contextGrounding") as string;
   const llmModel = normalizeModel(llmModelInput);
   const llmProvider = normalizeProvider(llmProviderInput);
 
@@ -56,6 +58,8 @@ export async function createAssignmentAction(formData: FormData, rubricsData: Ru
           llm_provider: llmProvider,
           llm_model: llmModel,
           llm_model_locked_at: null,
+          soal_esai: soalEsai || null,
+          context_grounding: contextGrounding || null,
           created_at: now,
           updated_at: now,
         },

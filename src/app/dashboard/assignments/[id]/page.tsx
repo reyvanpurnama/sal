@@ -27,6 +27,8 @@ type AssignmentRow = {
   llm_provider: string | null;
   llm_model: string | null;
   llm_model_locked_at: string | null;
+  soal_esai: string | null;
+  context_grounding: string | null;
 };
 
 type RubricRow = {
@@ -52,6 +54,7 @@ type GradeRow = {
   ai_holistic_feedback: string | null;
   ai_rubric_breakdown: unknown;
   ai_weighted_total: number | null;
+  ai_reasoning: string | null;
   final_score: number | null;
   final_feedback: string | null;
   is_overridden: boolean | null;
@@ -103,7 +106,7 @@ export default async function AssignmentDetailPage({
 
   const { data: assignment, error: assignmentError } = await supabase
     .from("assignments")
-    .select("id, title, course_code, description, due_date, llm_provider, llm_model, llm_model_locked_at")
+    .select("id, title, course_code, description, due_date, llm_provider, llm_model, llm_model_locked_at, soal_esai, context_grounding")
     .eq("id", assignmentId)
     .single<AssignmentRow>();
 
@@ -131,7 +134,7 @@ export default async function AssignmentDetailPage({
     ? await supabase
         .from("grades")
         .select(
-          "submission_id, ai_holistic_score, ai_holistic_feedback, ai_rubric_breakdown, ai_weighted_total, final_score, final_feedback, is_overridden, override_note"
+          "submission_id, ai_holistic_score, ai_holistic_feedback, ai_rubric_breakdown, ai_weighted_total, final_score, final_feedback, is_overridden, override_note, ai_reasoning"
         )
         .in("submission_id", submissionIds)
         .returns<GradeRow[]>()
@@ -156,17 +159,18 @@ export default async function AssignmentDetailPage({
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 pb-10 font-sans">
       <AssignmentRealtimeListener assignmentId={assignmentId} />
 
+      {/* Top Header Section */}
       <section className="rounded-[22px] border border-black/8 bg-white px-5 py-5 shadow-sm sm:px-6">
         <Link
           href="/dashboard/assignments"
-          className="inline-flex w-fit items-center gap-2 text-sm font-medium text-stone-500 transition-colors hover:text-stone-950"
+          className="inline-flex w-fit items-center gap-2 text-sm font-medium text-stone-500 transition-colors hover:text-stone-955"
         >
           <ArrowLeft className="size-4" />
           Back to Assignments
         </Link>
 
-        <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-3xl">
+        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <Badge variant="outline" className={`text-[11px] ${statusBadgeClass(status)}`}>
                 {status}
@@ -182,117 +186,125 @@ export default async function AssignmentDetailPage({
               <span className="text-sm text-stone-500">{assignment.course_code || "General Course"}</span>
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl">{assignment.title}</h1>
-            <p className="mt-2 text-sm leading-relaxed text-stone-500">
-              Action-first review workspace: scan queue, open one student, finalize decision.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Sheet>
-              <SheetTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    className="h-10 rounded-lg border-stone-200 bg-white px-4 text-stone-700 hover:bg-stone-50"
-                  />
-                }
-              >
-                <NotebookPen className="size-4" />
-                Assignment Context
-              </SheetTrigger>
-              <SheetContent
-                side="right"
-                className="w-full overflow-y-auto data-[side=right]:md:w-[46rem] data-[side=right]:lg:w-[52rem] data-[side=right]:md:max-w-none"
-              >
-                <SheetHeader>
-                  <SheetTitle>Assignment Context</SheetTitle>
-                  <SheetDescription>Instructions and rubric reference on demand.</SheetDescription>
-                </SheetHeader>
-
-                <Tabs defaultValue="instructions" className="mt-5 gap-4">
-                  <div className="mx-auto max-w-3xl">
-                    <TabsList variant="line" className="w-full justify-start">
-                      <TabsTrigger value="instructions">Instructions</TabsTrigger>
-                      <TabsTrigger value="rubric">Rubric</TabsTrigger>
-                    </TabsList>
-                  </div>
-
-                  <TabsContent value="instructions" className="space-y-3">
-                    <div className="mx-auto max-w-3xl rounded-xl border border-stone-200 bg-stone-50 px-4 py-4">
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
-                        {assignment.description || "No instructions provided."}
-                      </p>
-                    </div>
-                  </TabsContent>
-
-                  <TabsContent value="rubric" className="space-y-3">
-                    <div className="mx-auto max-w-3xl rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
-                      {safeRubrics.length} aspects · {totalWeight}% total weight
-                    </div>
-                    {safeRubrics.map((rubric) => (
-                      <div
-                        key={rubric.id}
-                        className="mx-auto max-w-3xl rounded-xl border border-stone-200 bg-white px-4 py-4"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="text-sm font-medium text-stone-950">{rubric.aspect}</p>
-                          <span className="text-xs text-stone-500">{rubric.weight}%</span>
-                        </div>
-                        <p className="mt-1 text-sm leading-relaxed text-stone-600">{rubric.description}</p>
-                      </div>
-                    ))}
-                  </TabsContent>
-                </Tabs>
-              </SheetContent>
-            </Sheet>
-
-            <SubmissionCreateForm assignmentId={assignmentId} />
-          </div>
-        </div>
-
-        <div className="mt-5 grid gap-2 sm:grid-cols-4">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-amber-700">Need Action</p>
-            <p className="mt-1 text-sm font-semibold text-amber-800">{actionNeeded}</p>
-          </div>
-          <div className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-stone-400">In Queue</p>
-            <p className="mt-1 text-sm font-semibold text-stone-900">
-              {queuedCount} queued · {processingCount} processing
-            </p>
-          </div>
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-rose-700">Failed</p>
-            <p className="mt-1 text-sm font-semibold text-rose-800">{failedCount}</p>
-          </div>
-          <div className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-stone-400">Due Date</p>
-            <p className="mt-1 text-sm font-semibold text-stone-900">{dueDateFormatted}</p>
           </div>
         </div>
       </section>
 
-      {safeSubmissions.length === 0 ? (
-        <section id="submission-inbox" className="rounded-[20px] border border-dashed border-stone-300 bg-white px-6 py-12 text-center shadow-sm">
-          <p className="text-sm font-medium text-stone-700">No submissions yet</p>
-          <p className="mt-2 text-sm text-stone-500">Add a manual submission to start grading.</p>
+      {/* Persistent Split-Pane Workspace Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        
+        {/* LEFT COLUMN: Persistent Assignment Context (lg:col-span-4) */}
+        <section className="lg:col-span-4 rounded-[22px] border border-black/8 bg-white p-5 shadow-sm space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-stone-900">Assignment Context</h2>
+            <p className="text-[11px] text-stone-500">Academic references and criteria.</p>
+          </div>
+
+          <Tabs defaultValue="soal" className="w-full">
+            <TabsList variant="line" className="w-full justify-start border-b border-stone-200">
+              <TabsTrigger value="soal" className="text-xs">Soal Esai</TabsTrigger>
+              <TabsTrigger value="grounding" className="text-xs">Grounding</TabsTrigger>
+              <TabsTrigger value="instructions" className="text-xs">Instruksi</TabsTrigger>
+              <TabsTrigger value="rubric" className="text-xs">Rubrik</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="soal" className="mt-3 focus-visible:outline-none">
+              <div className="rounded-lg border border-stone-200 bg-stone-50/50 p-3">
+                <p className="whitespace-pre-wrap text-xs leading-relaxed text-stone-750">
+                  {assignment.soal_esai || "No soal esai provided."}
+                </p>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="grounding" className="mt-3 focus-visible:outline-none">
+              <div className="rounded-lg border border-stone-200 bg-stone-50/50 p-3">
+                <p className="whitespace-pre-wrap text-xs leading-relaxed text-stone-750">
+                  {assignment.context_grounding || "No context grounding provided."}
+                </p>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="instructions" className="mt-3 focus-visible:outline-none">
+              <div className="rounded-lg border border-stone-200 bg-stone-50/50 p-3">
+                <p className="whitespace-pre-wrap text-xs leading-relaxed text-stone-700">
+                  {assignment.description || "No instructions provided."}
+                </p>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="rubric" className="mt-3 space-y-2 focus-visible:outline-none">
+              <div className="rounded-lg border border-stone-200 bg-stone-50/50 px-3 py-1.5 text-[11px] text-stone-500">
+                {safeRubrics.length} aspects · {totalWeight}% weight
+              </div>
+              {safeRubrics.map((rubric) => (
+                <div key={rubric.id} className="rounded-lg border border-stone-200 bg-white p-3 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-semibold text-stone-900">{rubric.aspect}</p>
+                    <span className="text-[10px] text-stone-500 font-medium">{rubric.weight}%</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-stone-600 leading-relaxed">{rubric.description}</p>
+                </div>
+              ))}
+            </TabsContent>
+          </Tabs>
+
+          <div className="border-t border-stone-100 pt-4">
+            <p className="text-xs font-semibold text-stone-700 mb-2">Submit Student Answer</p>
+            <SubmissionCreateForm assignmentId={assignmentId} />
+          </div>
         </section>
-      ) : (
-        <SubmissionReviewList
-          submissions={safeSubmissions}
-          grades={(gradesResult.data || []).map((grade) => ({
-            submission_id: grade.submission_id,
-            ai_holistic_score: grade.ai_holistic_score,
-            ai_holistic_feedback: grade.ai_holistic_feedback,
-            ai_weighted_total: grade.ai_weighted_total,
-            ai_rubric_breakdown: parseRubricBreakdown(grade.ai_rubric_breakdown),
-            final_score: grade.final_score,
-            final_feedback: grade.final_feedback,
-            is_overridden: grade.is_overridden,
-            override_note: grade.override_note,
-          }))}
-        />
-      )}
+
+        {/* RIGHT COLUMN: Pipeline Stats & Submissions (lg:col-span-8) */}
+        <div className="lg:col-span-8 space-y-4">
+          {/* Stats Bar */}
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-[22px] border border-black/8 bg-white p-4 shadow-sm">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-amber-700 font-medium">Need Action</p>
+              <p className="text-lg font-bold text-amber-900 mt-0.5">{actionNeeded}</p>
+            </div>
+            <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-center">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-stone-400 font-medium">In Queue</p>
+              <p className="text-sm font-semibold text-stone-850 mt-1">
+                {queuedCount} queued · {processingCount} processing
+              </p>
+            </div>
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-center">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-rose-700 font-medium">Failed</p>
+              <p className="text-lg font-bold text-rose-900 mt-0.5">{failedCount}</p>
+            </div>
+            <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-center">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-stone-400 font-medium">Due Date</p>
+              <p className="text-xs font-semibold text-stone-850 mt-1.5">{dueDateFormatted}</p>
+            </div>
+          </section>
+
+          {/* Submissions List */}
+          {safeSubmissions.length === 0 ? (
+            <section id="submission-inbox" className="rounded-[20px] border border-dashed border-stone-300 bg-white px-6 py-12 text-center shadow-sm">
+              <p className="text-sm font-medium text-stone-700">No submissions yet</p>
+              <p className="mt-2 text-sm text-stone-500">Add a manual submission to start grading.</p>
+            </section>
+          ) : (
+            <SubmissionReviewList
+              submissions={safeSubmissions}
+              soalEsai={assignment.soal_esai}
+              contextGrounding={assignment.context_grounding}
+              grades={(gradesResult.data || []).map((grade) => ({
+                submission_id: grade.submission_id,
+                ai_holistic_score: grade.ai_holistic_score,
+                ai_holistic_feedback: grade.ai_holistic_feedback,
+                ai_weighted_total: grade.ai_weighted_total,
+                ai_rubric_breakdown: parseRubricBreakdown(grade.ai_rubric_breakdown),
+                ai_reasoning: grade.ai_reasoning,
+                final_score: grade.final_score,
+                final_feedback: grade.final_feedback,
+                is_overridden: grade.is_overridden,
+                override_note: grade.override_note,
+              }))}
+            />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
